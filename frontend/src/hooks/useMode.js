@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { restoreScrollWhenReady } from '../utils/scrollRestore';
 
 const MODE_KEY = 'nightfeed:mode';
 const VALID_MODES = new Set(['grid', 'feed']);
@@ -62,12 +63,13 @@ export function useMode() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Restore scroll when returning to grid from feed.
+  // Restore scroll when returning to grid from feed. Waits for the grid to
+  // lay out tall enough first; see restoreScrollWhenReady for why.
   useEffect(() => {
-    if (mode !== 'grid') return;
+    if (mode !== 'grid') return undefined;
     const y = gridScrollYRef.current;
-    if (y <= 0) return;
-    requestAnimationFrame(() => window.scrollTo(0, y));
+    if (y <= 0) return undefined;
+    return restoreScrollWhenReady(y);
   }, [mode]);
 
   const setMode = useCallback((next) => {
