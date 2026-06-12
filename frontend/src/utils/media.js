@@ -80,6 +80,18 @@ export function getModalItems(post) {
   return [{ kind: 'image', url: post.mediaUrl }];
 }
 
+// Whether feed mode can put this item on screen. Embeds only qualify for
+// RedGIFs, which plays natively through the backend stream proxy (the same
+// path the lightbox uses). Items failing this are filtered out before
+// windowing so every feed slot is exactly one viewport tall.
+export function isFeedRenderable(post) {
+  const first = getModalItems(post)[0];
+  if (!first) return false;
+  if (first.kind === 'embed') return first.provider === 'RedGIFs' && Boolean(first.id);
+  if (first.kind === 'audio') return false;
+  return Boolean(first.url);
+}
+
 export function canDownloadUrl(url) {
   if (!url) return false;
   try {

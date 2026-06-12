@@ -1,4 +1,4 @@
-import Hls from 'hls.js';
+import { loadHls } from '../utils/videoLoaders';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 
 const isDev = import.meta.env.DEV;
@@ -459,7 +459,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
       video.muted = shouldStartMuted;
       video.playsInline = true;
       video.autoplay = autoPlay && !prebufferOnly;
-      video.controls = !prebufferOnly;
+      video.controls = !prebufferOnly && controls;
       video.poster = posterUrl || '';
 
       if (shouldUseCompanionAudio && companionAudio) {
@@ -481,7 +481,9 @@ const VideoPlayer = forwardRef(function VideoPlayer(
           return;
         }
 
-        if (Hls.isSupported()) {
+        const Hls = await loadHls();
+        if (cancelled) return;
+        if (Hls && Hls.isSupported()) {
           if (isDev) console.log('[VideoPlayer] using HLS');
           updateDiagnostics({ playbackMode: 'hls', audioTracksDetected: 0, autoplayAttempted: true, loadingState: 'loading' });
           const hls = new Hls();
@@ -536,7 +538,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
       }
       cleanupPlayers();
     };
-  }, [mp4Url, hlsUrl, dashUrl, sanitizedCompanionAudioUrls, hasAudio, sourceKind, posterUrl, autoPlay, loop, prebufferOnly, allowUnmutedAutoplay, preferredMuted, onMutedChange, onDiagnostics, reloadNonce, shouldUseCompanionAudio, directUrlOnly]);
+  }, [mp4Url, hlsUrl, dashUrl, sanitizedCompanionAudioUrls, hasAudio, sourceKind, posterUrl, autoPlay, loop, prebufferOnly, controls, allowUnmutedAutoplay, preferredMuted, onMutedChange, onDiagnostics, reloadNonce, shouldUseCompanionAudio, directUrlOnly]);
 
   if (prebufferOnly) {
     return <video ref={videoRef} playsInline preload="metadata" className={className} style={{ display: 'none' }} />;

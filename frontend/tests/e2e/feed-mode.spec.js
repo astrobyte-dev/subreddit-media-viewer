@@ -73,15 +73,7 @@ test.describe('feed mode', () => {
     await expect(page).toHaveURL(/mode=feed/);
   });
 
-  test('exiting feed mode restores grid scroll position', async ({ page, isMobile }) => {
-    // Followup: 020 surfaced a real bug where useMode's scroll restoration runs
-    // before the grid finishes laying out under mobile-viewport emulation, so
-    // window.scrollTo(0, capturedY) silently caps at 0. The test is the right
-    // assertion; the production fix belongs in useMode.js (likely: wait for
-    // grid DOM to be tall enough before restoring). Tracked for a separate
-    // issue rather than fixing as part of 020.
-    test.skip(isMobile, 'mobile scroll restore needs a layout-ready wait in useMode (followup)');
-
+  test('exiting feed mode restores grid scroll position', async ({ page }) => {
     await page.goto('/?r=pics');
     await waitForGrid(page);
 
@@ -92,7 +84,12 @@ test.describe('feed mode', () => {
       test.skip(true, 'grid not tall enough to scroll meaningfully in this viewport');
     }
 
-    await enterFeed(page);
+    // dispatchEvent instead of click: Playwright's pre-click actionability
+    // scroll treats the sticky topbar button as living at its flow position
+    // (top of document) and scrolls there first, which zeroes the scroll
+    // position this test is asserting on. A real tap does not do that.
+    await page.locator(ENTER_FEED).dispatchEvent('click');
+    await expect(page.locator(FEED_REGION)).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(page.locator(FEED_REGION)).toBeHidden();
 
