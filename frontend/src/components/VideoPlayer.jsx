@@ -459,7 +459,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
       video.muted = shouldStartMuted;
       video.playsInline = true;
       video.autoplay = autoPlay && !prebufferOnly;
-      video.controls = !prebufferOnly;
+      video.controls = !prebufferOnly && controls;
       video.poster = posterUrl || '';
 
       if (shouldUseCompanionAudio && companionAudio) {
@@ -536,7 +536,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
       }
       cleanupPlayers();
     };
-  }, [mp4Url, hlsUrl, dashUrl, sanitizedCompanionAudioUrls, hasAudio, sourceKind, posterUrl, autoPlay, loop, prebufferOnly, allowUnmutedAutoplay, preferredMuted, onMutedChange, onDiagnostics, reloadNonce, shouldUseCompanionAudio, directUrlOnly]);
+  }, [mp4Url, hlsUrl, dashUrl, sanitizedCompanionAudioUrls, hasAudio, sourceKind, posterUrl, autoPlay, loop, prebufferOnly, controls, allowUnmutedAutoplay, preferredMuted, onMutedChange, onDiagnostics, reloadNonce, shouldUseCompanionAudio, directUrlOnly]);
 
   if (prebufferOnly) {
     return <video ref={videoRef} playsInline preload="metadata" className={className} style={{ display: 'none' }} />;
