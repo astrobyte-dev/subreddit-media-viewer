@@ -25,7 +25,7 @@ This file is for the human + the AI assistant. Keep entries dated. Newest at top
 - CI on push + PR (`.github/workflows/ci.yml`, Node 22; `npm install`, lint, test, build)
 
 **Broken / out of date:**
-- `README.md` describes SimpCity + Instagram (both removed) and omits Coomer / Eporner / YouTube
+- `README.md` describes SimpCity + Instagram (both removed) and omits Coomer / Eporner / YouTube; also predates feed-mode windowing and RedGIFs-in-feed (021)
 - localStorage keys still use `subreddit-media-viewer:*` prefix (acceptable; migration is a future task)
 - `App.jsx` is ~1000 lines with 40 useStates (down from 1733/47, still too large)
 - `LightboxModal.jsx` is ~880 lines
@@ -41,6 +41,17 @@ This file is for the human + the AI assistant. Keep entries dated. Newest at top
 ## Decisions log
 
 Append-only. Newest at top.
+
+### 2026-06-13: Smoothness audit shipped (issue 021)
+- **Scope.** Full-stack audit ranked user-felt clunk; five fixes landed on `feat/021-smoothness-fixes`: feed windowing, chromeless-controls bug, scroll-restore robustness, hls.js code split, RedGIFs-in-feed.
+- **Feed mode is windowed.** `FeedMode` mounts real `FeedItem`s only for active plus or minus one; other slots are empty same-height divs so snap geometry is unchanged. Active index is `round(scrollTop / clientHeight)` (items are exactly one viewport tall), no IntersectionObserver. Only the active item autoplays; neighbours mount paused and start when scrolled to (the attach effect re-runs on the `autoPlay` prop change).
+- **RedGIFs plays natively in feed mode.** `FeedItem` feeds `getRedgifsStreamUrl(id)` to `VideoPlayer` exactly like the lightbox does. Before this, embed items returned `null` with no slot div, which both hid RedGIFs from the feed entirely and, once windowing landed, misaligned the index math so the wrong item activated. Remaining unplayable kinds (audio, non-RedGIFs embeds) are filtered by `isFeedRenderable` in `utils/media.js` before windowing.
+- **020's scroll-restore diagnosis was wrong.** Tracing showed the mobile E2E flake was not "restore runs before layout": Playwright's pre-click actionability scroll treats the sticky topbar button as living at its flow position (document top) and zeroes scroll before `useMode` captures it, so the restore had a target of 0 and correctly did nothing. The spec now enters feed via `dispatchEvent('click')`, which matches a real tap. The restore was still hardened (`utils/scrollRestore.js`): waits until layout can accommodate the target, polling with timers because headless and occluded pages throttle rAF (observed directly during tracing).
+- **hls.js is a lazy chunk.** `loadHls()` in `utils/videoLoaders.js` (the extraction target CLAUDE.md already named for VideoPlayer's shrink) dynamic-imports it inside the HLS branch. Main chunk: 799 KB to 277 KB minified (246 KB to 84 KB gzip).
+- **VideoPlayer suspension extended by one line (the documented 020 followup).** Line ~462 `video.controls = !prebufferOnly` became `!prebufferOnly && controls`, and `controls` joined the attach effect deps. The fixture gained a native v.redd.it item plus a real 1.8 KB playable mp4 (`tiny-video.mp4`, served by the route stub) so the chromeless and HAVE_CURRENT_DATA tests execute instead of skipping.
+- **E2E now stubs `search-subreddits` and `related`.** They still hit real Reddit and 403/429ed mid-session, flaking otherwise-deterministic specs and halving suite speed (60s to 30s once stubbed). Consistent with the 020 fixtures-mode decision.
+- **Reddit anonymous-API lockout is real.** After the session's E2E volume, all live `/api/subreddit` calls 403ed, exactly as the 020 entry warned. Live-data manual smoke on the phone is the remaining 021 follow-through once the lockout expires.
+- **E2E desktop scroll-restore test skips on fixture height.** With the default videos media filter, the 26-item fixture yields 2 cards; the desktop viewport cannot scroll 600px, so that variant self-skips ("grid not tall enough"). Pre-existing, unchanged by 021; a taller fixture or more video items would unblock it.
 
 ### 2026-05-26: Playwright E2E layer added (issue 020)
 - **Why now.** Three sessions (010, 011, 005) shipped bugs that lint and unit tests did not catch and manual smoke did. The cost of repeating that pattern across 012-019 is higher than the cost of adding a real-browser layer once.
