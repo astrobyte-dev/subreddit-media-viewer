@@ -1,4 +1,4 @@
-import Hls from 'hls.js';
+import { loadHls } from '../utils/videoLoaders';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 
 const isDev = import.meta.env.DEV;
@@ -481,7 +481,9 @@ const VideoPlayer = forwardRef(function VideoPlayer(
           return;
         }
 
-        if (Hls.isSupported()) {
+        const Hls = await loadHls();
+        if (cancelled) return;
+        if (Hls && Hls.isSupported()) {
           if (isDev) console.log('[VideoPlayer] using HLS');
           updateDiagnostics({ playbackMode: 'hls', audioTracksDetected: 0, autoplayAttempted: true, loadingState: 'loading' });
           const hls = new Hls();
