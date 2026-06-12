@@ -1,7 +1,7 @@
 import VideoPlayer from './VideoPlayer';
 import { getModalItems } from '../utils/media';
 
-function FeedItem({ item }) {
+function FeedItem({ item, isActive = false }) {
   const modalItems = getModalItems(item);
   const first = modalItems[0];
   if (!first) return null;
@@ -18,6 +18,7 @@ function FeedItem({ item }) {
           posterUrl={item?.thumbnail || ''}
           className="feed-item__video"
           controls={false}
+          autoPlay={isActive}
         />
       </div>
     );
