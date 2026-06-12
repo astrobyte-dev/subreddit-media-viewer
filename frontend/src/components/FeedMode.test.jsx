@@ -64,4 +64,21 @@ describe('FeedMode windowing', () => {
     const view = render(<FeedMode items={[]} />);
     expect(getContainer(view).children.length).toBe(0);
   });
+
+  it('excludes unplayable items so every slot can render', () => {
+    const items = [
+      ...imageItems(2),
+      { id: 'aud_0', type: 'audio', mediaUrl: 'https://example.test/a.mp3' },
+      {
+        id: 'yt_0',
+        type: 'video',
+        externalVideoProvider: 'YouTube',
+        externalVideoId: 'ytid',
+        externalVideoEmbedUrl: 'https://www.youtube.com/embed/ytid'
+      }
+    ];
+    const view = render(<FeedMode items={items} />);
+    expect(getContainer(view).children.length).toBe(2);
+    expect(view.container.querySelectorAll('img').length).toBe(2);
+  });
 });

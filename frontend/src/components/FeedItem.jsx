@@ -1,5 +1,6 @@
 import VideoPlayer from './VideoPlayer';
 import { getModalItems } from '../utils/media';
+import { getRedgifsStreamUrl } from '../utils/api';
 
 function FeedItem({ item, isActive = false }) {
   const modalItems = getModalItems(item);
@@ -16,6 +17,20 @@ function FeedItem({ item, isActive = false }) {
           hasAudio={first.hasAudio}
           sourceKind={first.sourceKind}
           posterUrl={item?.thumbnail || ''}
+          className="feed-item__video"
+          controls={false}
+          autoPlay={isActive}
+        />
+      </div>
+    );
+  }
+
+  if (first.kind === 'embed' && first.provider === 'RedGIFs' && first.id) {
+    return (
+      <div className="feed-item">
+        <VideoPlayer
+          mp4Url={getRedgifsStreamUrl(first.id)}
+          posterUrl={first.posterUrl || item?.thumbnail || ''}
           className="feed-item__video"
           controls={false}
           autoPlay={isActive}

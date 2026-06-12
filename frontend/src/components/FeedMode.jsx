@@ -1,11 +1,13 @@
-import { useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import FeedItem from './FeedItem';
 import { computeFeedWindow } from '../utils/feedWindow';
+import { isFeedRenderable } from '../utils/media';
 import '../styles/feed.css';
 
-function FeedMode({ items }) {
+function FeedMode({ items: allItems }) {
   const containerRef = useRef(null);
   const [activeIndex, setActiveIndex] = useState(0);
+  const items = useMemo(() => allItems.filter(isFeedRenderable), [allItems]);
 
   // Each item is exactly one viewport tall with mandatory snap, so the
   // active index is plain division; no IntersectionObserver needed.
