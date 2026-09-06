@@ -9,7 +9,7 @@ function FeedExitGesture({ onExit, children }) {
     let touchStart = null;
 
     function handleKeyDown(e) {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !e.defaultPrevented) {
         e.preventDefault();
         window.history.back();
       }

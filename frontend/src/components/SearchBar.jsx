@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { NSFW_DIRECTORY } from '../utils/nsfwDirectory';
 import { useDebounced } from '../hooks/useDebounced';
-import { searchSubreddits } from '../utils/api';
+import { useSubredditSearch } from '../hooks/useSubredditSearch';
 
 const CATEGORY_INDEX = NSFW_DIRECTORY.map((section) => ({
   category: section.category,
@@ -74,12 +74,11 @@ export default function SearchBar({
   const [query, setQuery] = useState(initialQuery || '');
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
-  const [redditResults, setRedditResults] = useState([]);
-  const [redditLoading, setRedditLoading] = useState(false);
   const inputRef = useRef(null);
   const wrapRef = useRef(null);
   const listRef = useRef(null);
   const debounced = useDebounced(query, 220);
+  const { items: redditResults, loading: redditLoading, error: redditError } = useSubredditSearch(debounced, open);
 
   useEffect(() => {
     setQuery(initialQuery || '');
@@ -111,24 +110,7 @@ export default function SearchBar({
   }, []);
 
   // Fetch live Reddit subreddit search results
-  useEffect(() => {
-    const q = debounced.trim().replace(/^r\//, '');
-    if (q.length < 2) {
-      setRedditResults([]);
-      setRedditLoading(false);
-      return undefined;
-    }
-    let cancelled = false;
-    setRedditLoading(true);
-    searchSubreddits({ query: q, limit: 8 })
-      .then((data) => {
-        if (cancelled) return;
-        setRedditResults(data?.items || []);
-      })
-      .catch(() => { if (!cancelled) setRedditResults([]); })
-      .finally(() => { if (!cancelled) setRedditLoading(false); });
-    return () => { cancelled = true; };
-  }, [debounced]);
+
 
   const hiddenSet = useMemo(() => new Set(hiddenSubreddits.map((s) => s.toLowerCase())), [hiddenSubreddits]);
 
@@ -236,11 +218,12 @@ export default function SearchBar({
     } else if (redditLoading) {
       groups.push({ heading: 'Searching Reddit…', items: [] });
     }
+    if (redditError) groups.push({ heading: redditError, items: [] });
     if (recentHits.length) groups.push({ heading: 'Recent', items: recentHits });
     groups.push({ heading: 'Direct', items: [directGo] });
 
     return { groups, flat: groups.flatMap((g) => g.items) };
-  }, [debounced, recentSearches, savedSubreddits, hiddenSet, redditResults, redditLoading, onPickCategory, onApplySearch, onSubmitSubreddit]);
+  }, [debounced, recentSearches, savedSubreddits, hiddenSet, redditResults, redditLoading, redditError, onPickCategory, onApplySearch, onSubmitSubreddit]);
 
   useEffect(() => { setActiveIndex(0); }, [debounced]);
 
@@ -262,7 +245,7 @@ export default function SearchBar({
       setActiveIndex((i) => Math.max(0, i - 1));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      if (results.flat[activeIndex]) {
+      if (query === debounced && results.flat[activeIndex]) {
         selectIndex(activeIndex);
       } else {
         const v = query.trim().replace(/^r\//i, '');
@@ -297,11 +280,12 @@ export default function SearchBar({
             type="search"
             className="searchbar-input"
             value={query}
-            placeholder='Search any subreddit on Reddit, or pick a category'
+            placeholder='Search subreddits or categories'
             aria-label="Search categories and subreddits"
             aria-expanded={open}
             aria-autocomplete="list"
-            aria-controls="searchbar-results"
+            aria-controls={open ? "searchbar-results" : undefined}
+            aria-activedescendant={open && results.flat[activeIndex] ? `search-option-${activeIndex}` : undefined}
             role="combobox"
             onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
             onFocus={() => setOpen(true)}
@@ -341,6 +325,7 @@ export default function SearchBar({
                     type="button"
                     role="option"
                     aria-selected={idx === activeIndex}
+                    id={`search-option-${idx}`}
                     data-idx={idx}
                     className={`searchbar-item ${idx === activeIndex ? 'active' : ''}`}
                     onMouseEnter={() => setActiveIndex(idx)}

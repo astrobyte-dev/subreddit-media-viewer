@@ -1,134 +1,58 @@
+import { getRedditApi } from './redditApi.js';
+import { RedditError } from './redditErrors.js';
+import { redditCommentPath } from '../utils/upstream.js';
 import { sanitizeLimit, sanitizeSort } from '../utils/normalizePost.js';
+export { fetchInstagramBusinessDiscovery } from './instagramClient.js';
 
-const DEFAULT_REDDIT_BASE_URL = 'https://www.reddit.com';
-const DEFAULT_GRAPH_BASE_URL = 'https://graph.facebook.com/v23.0';
-const ALLOWED_TIME_RANGES = new Set(['hour', 'day', 'week', 'month', 'year', 'all']);
+const TIME_RANGES = new Set(['hour', 'day', 'week', 'month', 'year', 'all']);
+const time = value => TIME_RANGES.has(value) ? value : 'all';
 
-function sanitizeTimeRange(value) {
-  return ALLOWED_TIME_RANGES.has(value) ? value : 'all';
+function listing(payload) {
+  if (payload?.kind !== 'Listing' || !Array.isArray(payload?.data?.children)) throw new RedditError('REDDIT_MALFORMED');
+  return payload;
 }
 
-function buildListingUrl({ subreddit, sort, after, limit, timeRange, query }) {
-  const baseUrl = process.env.REDDIT_BASE_URL || DEFAULT_REDDIT_BASE_URL;
-  const safeSubreddit = (subreddit || '').trim();
-  const hasQuery = Boolean((query || '').trim());
-  const pathname = hasQuery ? `/r/${safeSubreddit}/search.json` : `/r/${safeSubreddit}/${sort}.json`;
-  const url = new URL(pathname, baseUrl);
-  url.searchParams.set('raw_json', '1');
-  url.searchParams.set('limit', String(limit));
-  if (after) url.searchParams.set('after', after);
-  if (hasQuery) {
-    url.searchParams.set('q', query.trim());
-    url.searchParams.set('restrict_sr', 'on');
-    url.searchParams.set('sort', sort);
-  }
-  if (sort === 'top' || hasQuery) {
-    url.searchParams.set('t', sanitizeTimeRange(timeRange));
-  }
-  return url.toString();
-}
-
-function buildUserListingUrl({ username, sort, after, limit, timeRange }) {
-  const baseUrl = process.env.REDDIT_BASE_URL || DEFAULT_REDDIT_BASE_URL;
-  const url = new URL(`/user/${username}/submitted/${sort}.json`, baseUrl);
-  url.searchParams.set('raw_json', '1');
-  url.searchParams.set('limit', String(limit));
-  if (after) url.searchParams.set('after', after);
-  if (sort === 'top') {
-    url.searchParams.set('t', sanitizeTimeRange(timeRange));
-  }
-  return url.toString();
-}
-
-function buildNewSubredditsUrl(limit) {
-  const baseUrl = process.env.REDDIT_BASE_URL || DEFAULT_REDDIT_BASE_URL;
-  const url = new URL('/subreddits/new.json', baseUrl);
-  url.searchParams.set('raw_json', '1');
-  url.searchParams.set('limit', String(limit));
-  return url.toString();
-}
-
-function buildInstagramDiscoveryUrl({ appUserId, username, accessToken, after, limit }) {
-  const baseUrl = process.env.INSTAGRAM_GRAPH_BASE_URL || DEFAULT_GRAPH_BASE_URL;
-  const url = new URL(`/${appUserId}`, baseUrl);
-
-  const afterSegment = after ? `.after(${after})` : '';
-  const mediaSelection = `media.limit(${limit})${afterSegment}{id,caption,media_type,media_url,thumbnail_url,permalink,timestamp,children{id,media_type,media_url,thumbnail_url}}`;
-  const fields = `business_discovery.username(${username}){username,${mediaSelection}}`;
-
-  url.searchParams.set('fields', fields);
-  url.searchParams.set('access_token', accessToken);
-  return url.toString();
-}
-
-async function fetchJson(url, options = {}) {
-  const response = await fetch(url, {
-    headers: {
-      Accept: 'application/json',
-      'User-Agent': process.env.REDDIT_USER_AGENT || 'SubredditMediaViewer/1.0',
-      ...(options.headers || {})
-    },
-    method: options.method || 'GET',
-    body: options.body
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    const error = new Error(`Request failed (${response.status})`);
-    error.status = response.status;
-    error.detail = detail;
-    throw error;
-  }
-
-  return response.json();
-}
-
-export async function fetchSubredditListing({ subreddit, sort, after, limit, timeRange, query }) {
+export async function fetchSubredditListing({ subreddit, sort, after, limit, timeRange, query, includeNsfw = false, signal }) {
   const safeSort = sanitizeSort(sort);
-  const safeLimit = sanitizeLimit(limit);
-  const url = buildListingUrl({ subreddit, sort: safeSort, after, limit: safeLimit, timeRange, query });
-  return fetchJson(url);
+  const search = Boolean(query?.trim());
+  const path = `/r/${encodeURIComponent(subreddit)}/${search ? 'search' : safeSort}`;
+  return listing(await getRedditApi().get(path, {
+    limit: sanitizeLimit(limit), after,
+    ...(search ? { q: query.trim(), restrict_sr: 'on', sort: safeSort, include_over_18: includeNsfw ? 'on' : 'off' } : {}),
+    ...(safeSort === 'top' || search ? { t: time(timeRange) } : {})
+  }, { signal }));
 }
 
-export async function fetchUserSubmittedListing({ username, sort, after, limit, timeRange }) {
+export async function fetchUserSubmittedListing({ username, sort, after, limit, timeRange, signal }) {
   const safeSort = sanitizeSort(sort);
-  const safeLimit = sanitizeLimit(limit);
-  const safeUser = (username || '').trim();
-  const url = buildUserListingUrl({ username: safeUser, sort: safeSort, after, limit: safeLimit, timeRange });
-  return fetchJson(url);
+  return listing(await getRedditApi().get(`/user/${encodeURIComponent(username)}/submitted`, {
+    sort: safeSort, after, limit: sanitizeLimit(limit), ...(safeSort === 'top' ? { t: time(timeRange) } : {})
+  }, { signal }));
 }
 
-export async function fetchNewSubreddits(limit = 40) {
-  const safeLimit = sanitizeLimit(limit);
-  const url = buildNewSubredditsUrl(safeLimit);
-  return fetchJson(url);
+export async function fetchNewSubreddits(limit = 40, { signal } = {}) {
+  return listing(await getRedditApi().get('/subreddits/new', { limit: sanitizeLimit(limit) }, { signal }));
 }
 
-export async function fetchInstagramBusinessDiscovery({ username, after, limit }) {
-  const appUserId = process.env.INSTAGRAM_APP_USER_ID;
-  const accessToken = process.env.INSTAGRAM_ACCESS_TOKEN;
+export async function fetchSubredditSearch({ q, limit = 12, includeNsfw = true, signal }) {
+  return listing(await getRedditApi().get('/subreddits/search', {
+    q, limit, include_over_18: includeNsfw ? 'on' : 'off'
+  }, { signal }));
+}
 
-  if (!appUserId || !accessToken) {
-    const error = new Error('Instagram API is not configured');
-    error.status = 500;
-    throw error;
-  }
+export async function fetchSubredditAbout(subreddit, { signal } = {}) {
+  const payload = await getRedditApi().get(`/r/${encodeURIComponent(subreddit)}/about`, {}, { signal });
+  if (payload?.kind !== 't5' || !payload?.data?.display_name) throw new RedditError('REDDIT_MALFORMED');
+  return payload;
+}
 
-  const safeUsername = (username || '').trim().toLowerCase();
-  if (!/^[a-z0-9._]+$/.test(safeUsername)) {
-    const error = new Error('Invalid Instagram username');
-    error.status = 400;
-    throw error;
-  }
-
-  const safeLimit = sanitizeLimit(limit);
-  const url = buildInstagramDiscoveryUrl({
-    appUserId,
-    username: safeUsername,
-    accessToken,
-    after,
-    limit: safeLimit
-  });
-
-  return fetchJson(url);
+export async function fetchComments({ permalink, limit, sort = 'top', depth = 2, signal }) {
+  const path = redditCommentPath(permalink).match(/^\/r\/[a-z0-9_]+\/comments\/([a-z0-9]+)/i);
+  const payload = await getRedditApi().get(path[0], {
+    limit, sort: ['confidence', 'top', 'new', 'controversial', 'old', 'qa'].includes(sort) ? sort : 'top',
+    depth: Math.min(8, Math.max(1, Number.parseInt(depth, 10) || 2))
+  }, { signal });
+  if (!Array.isArray(payload) || listing(payload[0]).data.children[0]?.data?.id !== path[1]
+      || !listing(payload[1])) throw new RedditError('REDDIT_MALFORMED');
+  return payload;
 }

@@ -39,6 +39,7 @@ function MediaGrid({ items, onOpen, isFavorited, onToggleFavorite, onHideAuthor,
 }
 
 function VirtualizedMediaGrid({ items, onOpen, isFavorited, onToggleFavorite, onHideAuthor, onHideSubreddit, onCopyLink, onOpenInNewTab }) {
+  const wrapperRef = useRef(null);
   const containerRef = useRef(null);
   const [columns, setColumns] = useState(4);
   const [rowHeight, setRowHeight] = useState(360);
@@ -50,8 +51,9 @@ function VirtualizedMediaGrid({ items, onOpen, isFavorited, onToggleFavorite, on
     function measure() {
       const node = containerRef.current;
       if (!node) return;
-      const rect = node.getBoundingClientRect();
+      const rect = wrapperRef.current.getBoundingClientRect();
       setContainerTop(rect.top + window.scrollY);
+      setScrollY(window.scrollY);
       const styles = window.getComputedStyle(node);
       const gridCols = styles.getPropertyValue('grid-template-columns').split(' ').filter(Boolean).length;
       if (gridCols > 0) setColumns(gridCols);
@@ -80,8 +82,8 @@ function VirtualizedMediaGrid({ items, onOpen, isFavorited, onToggleFavorite, on
 
   const { startRow, endRow } = useMemo(() => {
     const relativeScroll = Math.max(0, scrollY - containerTop);
-    const start = Math.max(0, Math.floor(relativeScroll / rowHeight) - ROW_BUFFER);
     const visibleRows = Math.ceil(viewportH / rowHeight) + ROW_BUFFER * 2;
+    const start = Math.min(Math.max(0, totalRows - visibleRows), Math.max(0, Math.floor(relativeScroll / rowHeight) - ROW_BUFFER));
     const end = Math.min(totalRows, start + visibleRows);
     return { startRow: start, endRow: end };
   }, [scrollY, containerTop, rowHeight, viewportH, totalRows]);
@@ -91,7 +93,7 @@ function VirtualizedMediaGrid({ items, onOpen, isFavorited, onToggleFavorite, on
   const bottomPad = Math.max(0, (totalRows - endRow) * rowHeight);
 
   return (
-    <div className="media-grid-virtual-wrap">
+    <div className="media-grid-virtual-wrap" ref={wrapperRef}>
       <div style={{ height: topPad }} aria-hidden="true" />
       <div className="media-grid-beeg" ref={containerRef}>
         {visibleItems.map((post) => (

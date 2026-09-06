@@ -1,3 +1,4 @@
+import { fetchUpstream } from '../utils/upstream.js';
 import express from 'express';
 
 const router = express.Router();
@@ -83,7 +84,7 @@ router.get('/search', async (req, res, next) => {
     url.searchParams.set('lq', '1');
     url.searchParams.set('format', 'json');
 
-    const upstream = await fetch(url.toString(), {
+    const upstream = await fetchUpstream(url.toString(), {
       headers: {
         Accept: 'application/json',
         'User-Agent': process.env.REDDIT_USER_AGENT || 'SubredditMediaViewer/1.0'

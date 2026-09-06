@@ -1,0 +1,92 @@
+/* Advanced search filter button in topbar */
+.topbar-filter-btn { position: relative; }
+.topbar-filter-btn.has-active { color: var(--brand); }
+.topbar-filter-badge {
+  position: absolute;
+  top: 2px;
+  right: 2px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--brand);
+  color: #fff;
+  font-size: 0.62rem;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Active filters strip */
+.active-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 0;
+  margin-top: 4px;
+  border-bottom: 1px solid var(--stroke-1);
+}
+
+.active-filters-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: var(--r-pill);
+  background: color-mix(in srgb, var(--brand) 14%, transparent);
+  color: var(--brand);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+.active-filters-edit:hover { background: color-mix(in srgb, var(--brand) 22%, transparent); }
+
+.active-filters-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  flex: 1;
+}
+
+.active-filter-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 4px 4px 10px;
+  border: 1px solid var(--stroke-2);
+  border-radius: var(--r-pill);
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-size: 0.74rem;
+}
+.active-filter-label {
+  color: var(--text-3);
+  font-size: 0.66rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+.active-filter-value {
+  font-weight: 500;
+}
+.active-filter-clear {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-3);
+  font-size: 0.95rem;
+  line-height: 1;
+  display: grid;
+  place-items: center;
+}
+.active-filter-clear:hover { background: var(--surface-3); color: var(--danger); }
+
+.active-filters-clear {
+  font-size: 0.74rem;
+  color: var(--text-3);
+  background: transparent;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.active-filters-clear:hover { color: var(--text-1); }

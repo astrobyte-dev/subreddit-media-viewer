@@ -12,7 +12,7 @@ function parseBoolean(value, fallback = false) {
 router.get('/:username', async (req, res, next) => {
   try {
     const username = (req.params.username || '').trim();
-    if (!username) {
+    if (!/^[a-z0-9_-]{1,30}$/i.test(username)) {
       return res.status(400).json({ error: 'Username is required' });
     }
 
@@ -23,6 +23,8 @@ router.get('/:username', async (req, res, next) => {
 
     const rawListing = await fetchUserSubmittedListing({
       username,
+      timeRange: req.query.timeRange,
+      signal: req.redditSignal,
       sort,
       after,
       limit
@@ -42,12 +44,6 @@ router.get('/:username', async (req, res, next) => {
       items
     });
   } catch (error) {
-    if (error.status === 404) {
-      return res.status(404).json({ error: 'Reddit user not found' });
-    }
-    if (error.status === 429) {
-      return res.status(429).json({ error: 'Rate limited by Reddit. Please retry shortly.' });
-    }
     next(error);
   }
 });

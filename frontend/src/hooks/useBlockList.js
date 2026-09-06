@@ -5,7 +5,8 @@ const AUTHORS_KEY = 'subreddit-media-viewer:hidden-authors';
 function read(key) {
   try {
     const raw = localStorage.getItem(key);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((entry) => typeof entry === 'string') : [];
   } catch {
     return [];
   }

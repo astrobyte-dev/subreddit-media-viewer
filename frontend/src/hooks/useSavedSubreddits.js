@@ -6,7 +6,8 @@ const MAX = 200;
 function read() {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((entry) => entry && typeof entry.name === 'string') : [];
   } catch {
     return [];
   }

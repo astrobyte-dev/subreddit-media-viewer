@@ -8,7 +8,9 @@
     "start": "node src/server.js",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "test": "node --test"
+    "test": "node --test",
+    "reddit:connect": "node scripts/reddit-connect.js",
+    "reddit:verify": "node scripts/reddit-verify.js"
   },
   "dependencies": {
     "cors": "^2.8.5",

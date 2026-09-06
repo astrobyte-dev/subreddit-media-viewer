@@ -6,7 +6,8 @@ const MAX = 500;
 function read() {
   try {
     const raw = localStorage.getItem(KEY);
-    return raw ? JSON.parse(raw) : [];
+    const parsed = raw ? JSON.parse(raw) : [];
+    return Array.isArray(parsed) ? parsed.filter((entry) => entry && typeof entry.id === 'string') : [];
   } catch {
     return [];
   }
@@ -30,6 +31,7 @@ export function useFavorites() {
       }
       added = true;
       const snapshot = {
+        ...post,
         id: post.id,
         title: post.title,
         author: post.author,

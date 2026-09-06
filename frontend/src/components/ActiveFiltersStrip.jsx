@@ -1,4 +1,3 @@
-import { DEFAULT_ADVANCED } from './AdvancedSearch';
 
 function FilterChip({ label, value, onClear }) {
   return (
@@ -23,10 +22,15 @@ function formatDuration(min, max) {
   return null;
 }
 
-export default function ActiveFiltersStrip({ adv, onChange, onOpenAdvanced, onClearAll }) {
+export default function ActiveFiltersStrip({ adv, onChange, onOpenAdvanced, onClearAll, redditFilters, onRedditFilterChange }) {
   if (!adv) return null;
 
   const chips = [];
+  if (redditFilters) {
+    for (const [key, label, fallback] of [['keyword', 'Keyword', ''], ['includeTerms', 'Required', ''], ['excludeTerms', 'Excluded', ''], ['flair', 'Flair', ''], ['minScore', 'Score', 0], ['onlyRedditHosted', 'Host', false]]) {
+      if (redditFilters[key]) chips.push({ key: `reddit-${key}`, label, value: key === 'onlyRedditHosted' ? 'Reddit' : String(redditFilters[key]), onClear: () => onRedditFilterChange(key, fallback) });
+    }
+  }
 
   adv.include?.forEach((tag, i) => {
     chips.push({ key: `inc-${i}`, label: 'Include', value: tag, onClear: () => onChange({ ...adv, include: adv.include.filter((_, idx) => idx !== i) }) });

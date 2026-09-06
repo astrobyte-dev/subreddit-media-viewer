@@ -2,7 +2,7 @@ import VideoPlayer from './VideoPlayer';
 import { getModalItems } from '../utils/media';
 import { getRedgifsStreamUrl } from '../utils/api';
 
-function FeedItem({ item, isActive = false }) {
+function FeedItem({ item, isActive = false, playerRef, muted = true, onMutedChange }) {
   const modalItems = getModalItems(item);
   const first = modalItems[0];
   if (!first) return null;
@@ -11,10 +11,14 @@ function FeedItem({ item, isActive = false }) {
     return (
       <div className="feed-item">
         <VideoPlayer
+          ref={playerRef}
+          preferredMuted={muted}
+          onMutedChange={onMutedChange}
           mp4Url={first.url}
           hlsUrl={first.hlsUrl}
           dashUrl={first.dashUrl}
           hasAudio={first.hasAudio}
+          companionAudioUrls={first.audioUrls}
           sourceKind={first.sourceKind}
           posterUrl={item?.thumbnail || ''}
           className="feed-item__video"
@@ -29,6 +33,9 @@ function FeedItem({ item, isActive = false }) {
     return (
       <div className="feed-item">
         <VideoPlayer
+          ref={playerRef}
+          preferredMuted={muted}
+          onMutedChange={onMutedChange}
           mp4Url={getRedgifsStreamUrl(first.id)}
           posterUrl={first.posterUrl || item?.thumbnail || ''}
           className="feed-item__video"

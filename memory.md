@@ -10,10 +10,10 @@ This file is for the human + the AI assistant. Keep entries dated. Newest at top
 
 **TikTok-style For-You mode for Reddit-primary NSFW media browsing, mobile-first.** Reddit is the protagonist source. Coomer / Eporner / YouTube feed the same infrastructure but are secondary. One person, one S22 Ultra, occasionally a desktop.
 
-## Current state (as of plan creation)
+## Current state (updated 2026-09-07)
 
 **Working:**
-- Reddit subreddit browsing with filters (keyword, flair, score, etc.)
+- Reddit OAuth integration and filters verified with authenticated mock responses, live access pending approval/credentials
 - Coomer, Eporner, YouTube as additional sources
 - Grid view with lightbox modal
 - Favorites, saved subreddits, blocklist (localStorage)
@@ -25,11 +25,12 @@ This file is for the human + the AI assistant. Keep entries dated. Newest at top
 - CI on push + PR (`.github/workflows/ci.yml`, Node 22; `npm install`, lint, test, build)
 
 **Broken / out of date:**
-- `README.md` describes SimpCity + Instagram (both removed) and omits Coomer / Eporner / YouTube; also predates feed-mode windowing and RedGIFs-in-feed (021)
+- LIVE REDDIT IS NOT YET VERIFIED. Anonymous requests reproduce identical network-security 403s. Backend OAuth is implemented, but approved client ID/secret and owner refresh token are absent. Mature-content eligibility also requires Reddit confirmation. See docs/reddit-access.md and issue 023.
 - localStorage keys still use `subreddit-media-viewer:*` prefix (acceptable; migration is a future task)
-- `App.jsx` is ~1000 lines with 40 useStates (down from 1733/47, still too large)
-- `LightboxModal.jsx` is ~880 lines
-- `styles.css` is ~2670 lines in a single file
+- `App.jsx` is now 535 lines, still above its 300-line target. Persistence/orchestration remains a useful next extraction.
+- Lint has zero errors and 17 warnings, reduced from 43. Existing/extracted effect synchronization and unused legacy code remain.
+
+**September review additions:** Compact mobile browse screen, two-column cards, bottom navigation, Library sections, redesigned viewer and comments sheet, explicit feed controls, abortable listing sessions, source-order preservation, corrected filters and URL restoration, favorite snapshots, bounded upstream requests, safer stream proxies. Lightbox is 68 lines, VideoPlayer 390, CSS split into feature partials. See `issues/022-product-review.md` for evidence and remaining work.
 
 **In flight (existing `issues/` folder):**
 - `001-tracer-bullet-favorites-sync.md` — first slice of the userstate-backup PRD (deferred, see decisions)
@@ -41,6 +42,28 @@ This file is for the human + the AI assistant. Keep entries dated. Newest at top
 ## Decisions log
 
 Append-only. Newest at top.
+
+### 2026-09-07: Reddit access repair (023)
+- Only Reddit was in scope. Prior uncommitted product-review changes preserved. No commit/push/deploy and no further roadmap work.
+- Reproduced five live anonymous endpoint failures: HTTP 403 HTML, Reddit network-security message, no redirect or quota counters. Official May/June 2026 guidance requires explicit approval and registered OAuth; the precise internal block rule remains unknown.
+- All Reddit routes now use one backend OAuth client with token refresh/reuse, cancellation/deduplication, fixed hosts, bounded body/headers, rate-limit pauses and safe diagnostics. Corrected user submissions endpoint and time-range forwarding. Strict comment link validation and response ownership preserved.
+- Added a state-checked loopback authorization helper (`npm run reddit:connect -w backend`) and real-route verifier (`npm run reddit:verify -w backend`). Approved confidential web app, read/history scopes, no Reddit password or frontend token. Setup guide has exact owner steps and current official sources.
+- Media repairs: failed/removed metadata excluded, direct RedGIFs links retained, companion audio available for Reddit MP4 without duplicating HLS/DASH. Existing player regression coverage retained.
+- Live verifier and unstubbed browser correctly stop at missing configuration. No successful authenticated live listing/comments/video or mature-content access is claimed. NSFW policy is not bypassed. Owner approval/credentials and live acceptance remain required.
+- Full-stack synthetic OAuth E2E covers desktop/mobile and passes alongside the prior review suite. Final counts and validation are in TESTING.md. All new JS files are below 200 lines; existing oversized files did not grow. README and issue 023 updated.
+
+### 2026-09-06: Product and reliability review implemented (022)
+- Worked in `C:/Users/thr3e/OneDrive/Desktop/Nightfeed`, whose origin matches `astrobyte-dev/nightfeed`. User requested staying here; no folder move, commit, push, or deployment. The separate `Root/Reddit Grab` directory did not resolve as a Git repository.
+- User explicitly authorized broad redesign/refactoring while preserving the existing stack, dependencies, storage keys, source capabilities, and feed roadmap.
+- Mobile first media row moved from 624px to 311px at 412 x 915. Search/source/sort remain prominent; discovery is expandable; Filters and Library expose advanced capabilities.
+- Listing sessions now abort stale requests and guard duplicate pagination. Empty-result automatic scanning stops after three fetched pages, with manual Load more retained. Long-grid virtualization measures a stable wrapper origin.
+- Source ordering is the default, so Hot/Top are no longer silently re-sorted locally. Existing explicit order preferences still apply. Duration controls share state, date filtering works, and Reset in advanced filters stays a draft until Apply.
+- New favorites retain normalized post snapshots for in-app reopening. Existing records and all storage keys remain valid. Failed source lookups do not mutate blocklists, and hiding a subreddit no longer deletes its saved/recent entries.
+- Shared dialog lifecycle and viewer history provide focus trapping/return, Escape, scroll locking, and browser Back dismissal. Comments are isolated per post and accessible from viewer/feed.
+- Video preference/active-state changes no longer reload source attachments (supersedes the older 021 note about reattachment on autoplay changes). Lazy HLS/DASH and companion audio remain. RedGIFs preserves native playback with viewer embed fallback on failure.
+- Backend validates comment and Coomer destinations, rejects unchecked redirects, bounds metadata/header waits, honors stream ranges/backpressure/disconnects, limits caches, and omits browsing URLs from request logs.
+- Validation: 13 backend + 64 frontend unit tests; 34 browser scenarios, none skipped; lint exit 0 with 18 warnings; build passed. Responsive browser clicks/screenshots at mobile, desktop, and landscape showed no overflow or uncaught page errors. Main JS 277.31KB to 271.52KB; CSS 49.72KB to 57.66KB. No broad FPS/battery claim.
+- Live checks: health/YouTube/Eporner/Coomer successful, Reddit 403. Actual S22 Ultra hardware/LAN audio remains unverified. See 022 for ranked follow-ups, including upstream access, state backup, feed roadmap, further decomposition, and real-device profiling.
 
 ### 2026-06-13: Smoothness audit shipped (issue 021)
 - **Scope.** Full-stack audit ranked user-felt clunk; five fixes landed on `feat/021-smoothness-fixes`: feed windowing, chromeless-controls bug, scroll-restore robustness, hls.js code split, RedGIFs-in-feed.
