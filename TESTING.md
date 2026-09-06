@@ -1,5 +1,26 @@
 # TESTING.md
 
+## Reddit repair, 2026-09-07
+
+**LIVE REDDIT IS NOT YET VERIFIED.** OAuth credentials and explicit Reddit approval are absent. Run `npm run reddit:verify -w backend` after following [Reddit setup](docs/reddit-access.md). It uses real Express routes, reports safe statuses/counts, and exits nonzero on failure. Browser playback and permitted mature-content checks remain separate requirements.
+
+The repair adds auth/token lifecycle, request/rate/error/security, route/disconnect, loopback consent, media normalization, frontend cancellation/search/comments and companion-audio coverage. `frontend/tests/e2e/reddit-oauth.spec.js` drives the real backend against a synthetic OAuth upstream, then verifies browsing, sort/pagination, search/time range, comments, author navigation, URL reload and fixture MP4 readiness. This is not live Reddit evidence.
+
+Regression checks: 47 backend tests, 71 frontend tests, 38 Playwright scenarios; lint has zero errors and 17 warnings (three existing backend, fourteen frontend including the relocated search effect warning); production build passes with the existing lazy HLS/DASH chunk-size advisory. The unstubbed mobile browser shows the expected missing-configuration error, with no uncaught page errors or horizontal overflow. Console HTTP 503 resource errors are expected while unconfigured.
+
+No new dependency or engine change. Detailed evidence and the 13-point final audit: [issue 023](issues/023-reddit-access-repair.md).
+
+
+## September 2026 review coverage
+
+Run `npm test`, `npm run lint`, `npm run build`, and `npm run test:e2e` from the repository root. At the end of that review, 13 backend tests, 64 frontend tests, and 34 browser scenarios passed. Lint exits successfully with zero errors and 18 tracked warnings; see `issues/022-product-review.md` for the exact limits and findings.
+
+Playwright uses Chromium desktop and Android mobile emulation with a 412 x 915 viewport approximating the S22 Ultra's CSS layout. It does not validate physical-device decoding, thermal behavior, or autoplay permissions. Source fixtures keep regressions independent of live upstream restrictions.
+
+`frontend/tests/e2e/product-review.spec.js` covers mobile media placement, dialog focus restoration, keyboard favorite behavior, viewer Back, filter recovery, source/author URL restoration, feed actions, blocklist integrity on errors, and 240-item virtual-grid scroll/resize. Wait for a non-skeleton card before testing result scrolling. Feed tests also exercise playback, windowing, exit, and scroll restoration.
+
+For visual checks, inspect portrait 412 x 915, desktop 1440 x 1000, and landscape 915 x 412. Open Library/Preferences, a viewer, comments, and feed mode; test close/return, horizontal overflow, focus, and console errors. Use `animations: 'disabled'` for Playwright screenshots to avoid capturing an opening dialog's initial fade frame.
+
 How Claude / Copilot / a human contributor confirms a task is actually done. Read alongside `CLAUDE.md`.
 
 ## The four layers
@@ -75,7 +96,7 @@ E2E tests stub Reddit and RedGIFs at the Playwright `page.route()` layer rather 
 - `/api/subreddit/**` returns the captured fixture at `frontend/tests/e2e/fixtures/subreddit-pics.json`.
 - `/api/external/redgifs/*` and `.../stream` return synthetic 200 responses so the lightbox can mount `VideoPlayer` and the loop test can count requests.
 
-Why: Reddit's anonymous-API rate limit makes unstubbed runs flake in CI after a couple of executions. Stubs decouple the suite from upstream content drift and rate limits and make assertions deterministic. Production backend code is untouched.
+Why: Reddit requires approved OAuth access; CI has no live Reddit credentials. Stubs decouple the suite from upstream content drift and rate limits and make assertions deterministic. Production backend code is untouched.
 
 The fixture includes a synthetic item with `externalVideoProvider: 'RedGIFs'` specifically so the 005 loop test has a RedGIFs surface to open. If a new test needs different content (a Reddit gallery, a v.redd.it native video, an audio post), extend the fixture; do not switch to real Reddit.
 

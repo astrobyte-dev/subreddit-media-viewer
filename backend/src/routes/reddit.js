@@ -1,3 +1,4 @@
+import { fetchComments, fetchSubredditAbout, fetchSubredditSearch } from '../services/redditClient.js';
 import express from 'express';
 
 const router = express.Router();
@@ -36,25 +37,6 @@ function normalizeComment(comment, depth = 0) {
   };
 }
 
-async function fetchRedditJson(url) {
-  const response = await fetch(url, {
-    headers: {
-      Accept: 'application/json',
-      'User-Agent': process.env.REDDIT_USER_AGENT || 'SubredditMediaViewer/1.0'
-    }
-  });
-
-  if (!response.ok) {
-    const detail = await response.text();
-    const error = new Error(`Request failed (${response.status})`);
-    error.status = response.status;
-    error.detail = detail;
-    throw error;
-  }
-
-  return response.json();
-}
-
 router.get('/comments', async (req, res, next) => {
   try {
     const permalink = String(req.query.permalink || '').trim();
@@ -63,14 +45,7 @@ router.get('/comments', async (req, res, next) => {
     }
 
     const safeLimit = sanitizeLimit(req.query.limit, 12);
-    const path = permalink.replace(/^https?:\/\/www\.reddit\.com/i, '');
-    const url = new URL(path.endsWith('/') ? `${path}.json` : `${path}/.json`, process.env.REDDIT_BASE_URL || 'https://www.reddit.com');
-    url.searchParams.set('raw_json', '1');
-    url.searchParams.set('limit', String(safeLimit));
-    url.searchParams.set('depth', '2');
-    url.searchParams.set('sort', 'top');
-
-    const payload = await fetchRedditJson(url.toString());
+    const payload = await fetchComments({ permalink, limit: safeLimit, sort: req.query.sort, depth: req.query.depth, signal: req.redditSignal });
     const listing = Array.isArray(payload) ? payload[1] : null;
     const comments = (listing?.data?.children || [])
       .filter((entry) => entry?.kind === 't1')
@@ -84,12 +59,6 @@ router.get('/comments', async (req, res, next) => {
       comments
     });
   } catch (error) {
-    if (error.status === 404) {
-      return res.status(404).json({ error: 'Comments not found' });
-    }
-    if (error.status === 429) {
-      return res.status(429).json({ error: 'Rate limited by Reddit. Please retry shortly.' });
-    }
     next(error);
   }
 });
@@ -100,7 +69,7 @@ const RELATED_TTL = 30 * 60 * 1000;
 router.get('/related/:subreddit', async (req, res, next) => {
   try {
     const raw = String(req.params.subreddit || '').trim().replace(/^r\//i, '');
-    if (!raw) return res.json({ items: [] });
+    if (!/^[a-z0-9_]+(?:\+[a-z0-9_]+)*$/i.test(raw)) return res.status(400).json({ error: 'Invalid subreddit name' });
     if (raw.includes('+')) {
       // Multireddit — flatten and recurse via search per leaf
       return res.json({ items: [] });
@@ -112,18 +81,9 @@ router.get('/related/:subreddit', async (req, res, next) => {
       return res.json(cached.value);
     }
 
-    const aboutUrl = new URL(`/r/${encodeURIComponent(raw)}/about.json`, process.env.REDDIT_BASE_URL || 'https://www.reddit.com');
-    aboutUrl.searchParams.set('raw_json', '1');
-
-    let publicDescription = '';
-    let displayName = raw;
-    try {
-      const aboutPayload = await fetchRedditJson(aboutUrl.toString());
-      publicDescription = decodeRedditText(aboutPayload?.data?.public_description || aboutPayload?.data?.title || '').trim();
-      displayName = aboutPayload?.data?.display_name || raw;
-    } catch (error) {
-      // Continue with just the name
-    }
+    const aboutPayload = await fetchSubredditAbout(raw, { signal: req.redditSignal });
+    const publicDescription = decodeRedditText(aboutPayload.data.public_description || aboutPayload.data.title || '').trim();
+    const displayName = aboutPayload.data.display_name;
 
     const queryTokens = new Set();
     queryTokens.add(displayName);
@@ -137,13 +97,7 @@ router.get('/related/:subreddit', async (req, res, next) => {
     }
     const searchQuery = Array.from(queryTokens).slice(0, 5).join(' ');
 
-    const searchUrl = new URL('/subreddits/search.json', process.env.REDDIT_BASE_URL || 'https://www.reddit.com');
-    searchUrl.searchParams.set('q', searchQuery);
-    searchUrl.searchParams.set('limit', '24');
-    searchUrl.searchParams.set('include_over_18', 'on');
-    searchUrl.searchParams.set('raw_json', '1');
-
-    const payload = await fetchRedditJson(searchUrl.toString());
+    const payload = await fetchSubredditSearch({ q: searchQuery, limit: 24, signal: req.redditSignal });
     const children = Array.isArray(payload?.data?.children) ? payload.data.children : [];
     const items = children
       .map((entry) => {
@@ -166,12 +120,10 @@ router.get('/related/:subreddit', async (req, res, next) => {
       .slice(0, 14);
 
     const value = { source: raw, query: searchQuery, items };
+    if (relatedCache.size >= 100) relatedCache.delete(relatedCache.keys().next().value);
     relatedCache.set(cacheKey, { value, expiresAt: Date.now() + RELATED_TTL });
     res.json(value);
   } catch (error) {
-    if (error.status === 429) {
-      return res.status(429).json({ error: 'Rate limited by Reddit. Please retry shortly.' });
-    }
     next(error);
   }
 });
@@ -189,13 +141,7 @@ router.get('/search-subreddits', async (req, res, next) => {
     const includeNsfw = req.query.nsfw !== '0';
     const limit = Math.min(25, Math.max(1, Number.parseInt(req.query.limit, 10) || 12));
 
-    const url = new URL('/subreddits/search.json', process.env.REDDIT_BASE_URL || 'https://www.reddit.com');
-    url.searchParams.set('q', q);
-    url.searchParams.set('limit', String(limit));
-    url.searchParams.set('include_over_18', includeNsfw ? 'on' : 'off');
-    url.searchParams.set('raw_json', '1');
-
-    const payload = await fetchRedditJson(url.toString());
+    const payload = await fetchSubredditSearch({ q, limit, includeNsfw, signal: req.redditSignal });
     const children = Array.isArray(payload?.data?.children) ? payload.data.children : [];
     const items = children
       .map((entry) => {
@@ -216,9 +162,6 @@ router.get('/search-subreddits', async (req, res, next) => {
 
     res.json({ q, items });
   } catch (error) {
-    if (error.status === 429) {
-      return res.status(429).json({ error: 'Rate limited by Reddit. Please retry shortly.' });
-    }
     next(error);
   }
 });

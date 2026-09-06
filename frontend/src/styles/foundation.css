@@ -1,0 +1,180 @@
+/* ══════════════════════════════════════════════════════════════════
+   Nightfeed — design system v2
+   Tokens, primitives, and components rebuilt from scratch.
+   ══════════════════════════════════════════════════════════════════ */
+
+/* ── Design tokens ─────────────────────────────────────────────── */
+:root,
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  /* Surfaces (each layer is one shade lighter than the last) */
+  --surface-0: #0b0b0f;
+  --surface-1: #111117;
+  --surface-2: #16161e;
+  --surface-3: #1c1c26;
+  --surface-4: #242430;
+  --surface-elevated: #1e1e28;
+
+  /* Text */
+  --text-1: #f5f5f7;
+  --text-2: #b8b8c4;
+  --text-3: #9696a4;
+  --text-4: #4a4a52;
+
+  /* Lines / strokes */
+  --stroke-1: rgba(255, 255, 255, 0.06);
+  --stroke-2: rgba(255, 255, 255, 0.10);
+  --stroke-3: rgba(255, 255, 255, 0.16);
+
+  /* Brand — a confident violet→pink (replaces the orange "porn-site" accent) */
+  --brand-50:  #f3edff;
+  --brand-100: #e6d8ff;
+  --brand-300: #b797ff;
+  --brand-500: #8b5cf6;
+  --brand-600: #7c3aed;
+  --brand-700: #6d28d9;
+  --brand: var(--brand-500);
+  --brand-glow: 0 0 0 1px rgba(139, 92, 246, 0.45), 0 8px 28px rgba(139, 92, 246, 0.35);
+
+  /* Semantic */
+  --danger: #f43f5e;
+  --success: #10b981;
+  --warning: #f59e0b;
+
+  /* Skeleton */
+  --skel-base: rgba(255, 255, 255, 0.04);
+  --skel-shine: rgba(255, 255, 255, 0.085);
+
+  /* Radii */
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 12px;
+  --r-lg: 16px;
+  --r-xl: 22px;
+  --r-pill: 999px;
+
+  /* Shadows (true depth, not muddy) */
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --shadow-2: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --shadow-3: 0 12px 32px rgba(0, 0, 0, 0.45);
+  --shadow-4: 0 30px 80px rgba(0, 0, 0, 0.55);
+
+  /* Motion */
+  --ease: cubic-bezier(0.2, 0.9, 0.3, 1);
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --dur-fast: 120ms;
+  --dur: 200ms;
+  --dur-slow: 320ms;
+
+  /* Layout */
+  --topbar-h: 60px;
+  --rail-w: 260px;
+  --content-max: 1480px;
+  --grid-min: 240px;
+  --grid-gap: 14px;
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+  --surface-0: #ffffff;
+  --surface-1: #fafafb;
+  --surface-2: #f4f4f6;
+  --surface-3: #eceef1;
+  --surface-4: #e3e5ea;
+  --surface-elevated: #ffffff;
+
+  --text-1: #0a0a0f;
+  --text-2: #4a4a55;
+  --text-3: #74747f;
+  --text-4: #9b9ba5;
+
+  --stroke-1: rgba(0, 0, 0, 0.06);
+  --stroke-2: rgba(0, 0, 0, 0.10);
+  --stroke-3: rgba(0, 0, 0, 0.16);
+
+  --brand: #6d28d9;
+  --brand-glow: 0 0 0 1px rgba(109, 40, 217, 0.35), 0 8px 28px rgba(109, 40, 217, 0.22);
+
+  --skel-base: rgba(0, 0, 0, 0.05);
+  --skel-shine: rgba(0, 0, 0, 0.09);
+
+  --shadow-1: 0 1px 2px rgba(15, 23, 42, 0.06);
+  --shadow-2: 0 4px 12px rgba(15, 23, 42, 0.08);
+  --shadow-3: 0 12px 32px rgba(15, 23, 42, 0.12);
+  --shadow-4: 0 30px 80px rgba(15, 23, 42, 0.18);
+}
+
+:root[data-density="compact"] { --grid-min: 180px; --grid-gap: 8px; }
+:root[data-density="comfortable"] { --grid-min: 240px; --grid-gap: 14px; }
+:root[data-density="large"] { --grid-min: 320px; --grid-gap: 22px; }
+
+/* ── Reset & primitives ─────────────────────────────────────────── */
+* { box-sizing: border-box; }
+*::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; }
+html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+
+body {
+  min-height: 100vh;
+  font-family: 'Inter', 'Inter Tight', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-feature-settings: 'cv11', 'ss01', 'ss03', 'cv02';
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-1);
+  background: var(--surface-0);
+  overflow-x: hidden;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+@supports (font-variation-settings: normal) {
+  body { font-family: 'Inter var', 'Inter', system-ui, sans-serif; }
+}
+
+button, input, select, textarea, a { font: inherit; color: inherit; }
+button { cursor: pointer; background: none; border: 0; padding: 0; }
+a { color: inherit; text-decoration: none; }
+img, svg, video { display: block; max-width: 100%; }
+input, textarea { background: transparent; border: 0; outline: 0; color: inherit; }
+
+::selection { background: var(--brand); color: #fff; }
+
+/* ── Focus rings ─────────────────────────────────────────────────── */
+:where(button, a, input, select, textarea, [tabindex], [role="button"]):focus { outline: none; }
+:where(button, a, input, select, textarea, [tabindex], [role="button"]):focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: var(--r-sm);
+}
+
+/* ── A11y helpers ────────────────────────────────────────────────── */
+.sr-only {
+  position: absolute;
+  width: 1px; height: 1px;
+  padding: 0; margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   App shell
+   ══════════════════════════════════════════════════════════════════ */
+.app-shell-beeg {
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: 0 24px 80px;
+  position: relative;
+}

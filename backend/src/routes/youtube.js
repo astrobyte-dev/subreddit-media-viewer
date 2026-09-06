@@ -1,3 +1,4 @@
+import { fetchUpstream } from '../utils/upstream.js';
 import express from 'express';
 
 const router = express.Router();
@@ -86,7 +87,7 @@ router.get('/search', async (req, res, next) => {
     searchUrl.searchParams.set('key', apiKey);
     if (pageToken) searchUrl.searchParams.set('pageToken', pageToken);
 
-    const searchResp = await fetch(searchUrl.toString(), { headers: { Accept: 'application/json' } });
+    const searchResp = await fetchUpstream(searchUrl.toString(), { headers: { Accept: 'application/json' } });
     if (!searchResp.ok) {
       const detail = await searchResp.text();
       return res.status(searchResp.status).json({ error: 'YouTube search failed', detail: detail.slice(0, 300) });
@@ -102,7 +103,7 @@ router.get('/search', async (req, res, next) => {
       detailsUrl.searchParams.set('part', 'contentDetails,statistics');
       detailsUrl.searchParams.set('id', ids.join(','));
       detailsUrl.searchParams.set('key', apiKey);
-      const detailsResp = await fetch(detailsUrl.toString(), { headers: { Accept: 'application/json' } });
+      const detailsResp = await fetchUpstream(detailsUrl.toString(), { headers: { Accept: 'application/json' } });
       if (detailsResp.ok) {
         const detailsPayload = await detailsResp.json();
         for (const item of detailsPayload?.items || []) {

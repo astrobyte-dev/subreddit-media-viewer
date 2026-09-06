@@ -29,8 +29,11 @@ function getLocalRelated(subreddit) {
 export function useRelatedSubreddits(subreddit) {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
 
   useEffect(() => {
+    setError('');
+    setLoading(false);
     if (!subreddit || subreddit.includes('+')) {
       setItems([]);
       return undefined;
@@ -39,17 +42,18 @@ export function useRelatedSubreddits(subreddit) {
     const local = getLocalRelated(subreddit);
     const key = subreddit.toLowerCase();
 
-    if (sessionCache.has(key)) {
+    if (sessionCache.get(key)?.expiresAt > Date.now()) {
       const cached = sessionCache.get(key);
-      setItems(cached);
+      setItems(cached.items);
       return undefined;
     }
 
     setItems(local);
     setLoading(true);
     let cancelled = false;
+    const controller = new AbortController();
 
-    fetchRelatedSubreddits(subreddit)
+    fetchRelatedSubreddits(subreddit, { signal: controller.signal })
       .then((payload) => {
         if (cancelled) return;
         const remote = (payload?.items || []).map((s) => ({ ...s, source: 'reddit' }));
@@ -70,16 +74,17 @@ export function useRelatedSubreddits(subreddit) {
           merged.push(l);
         }
         const final = merged.slice(0, 18);
-        sessionCache.set(key, final);
+        if (sessionCache.size >= 100) sessionCache.delete(sessionCache.keys().next().value);
+        sessionCache.set(key, { items: final, expiresAt: Date.now() + 30 * 60 * 1000 });
         setItems(final);
       })
-      .catch(() => {
-        if (!cancelled) setItems(local);
+      .catch(error => {
+        if (!cancelled) { setItems(local); setError(error.message); }
       })
       .finally(() => { if (!cancelled) setLoading(false); });
 
-    return () => { cancelled = true; };
+    return () => { cancelled = true; controller.abort(); };
   }, [subreddit]);
 
-  return { items, loading };
+  return { items, loading, error };
 }

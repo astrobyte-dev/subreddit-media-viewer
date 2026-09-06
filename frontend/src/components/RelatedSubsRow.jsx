@@ -19,18 +19,19 @@ function StarIcon({ filled }) {
 }
 
 export default function RelatedSubsRow({ subreddit, onPickSubreddit, onToggleSave, isSaved, hiddenSet }) {
-  const { items, loading } = useRelatedSubreddits(subreddit);
+  const { items, loading, error } = useRelatedSubreddits(subreddit);
   const [expanded, setExpanded] = useState(false);
 
   if (!subreddit || subreddit.includes('+')) return null;
   const visibleAll = items.filter((s) => !hiddenSet?.has(s.name.toLowerCase()));
-  if (visibleAll.length === 0 && !loading) return null;
+  if (visibleAll.length === 0 && !loading && !error) return null;
 
   const visible = expanded ? visibleAll : visibleAll.slice(0, COLLAPSED_LIMIT);
   const canExpand = visibleAll.length > COLLAPSED_LIMIT;
 
   return (
     <div className="related-subs">
+      {error && <p role="status">Related communities: {error}</p>}
       <div className="related-subs-header">
         <span className="related-subs-title">Related to r/{subreddit}</span>
         {loading && <span className="related-subs-loading">finding…</span>}

@@ -1,3 +1,5 @@
+import { proxyStream } from '../utils/proxyStream.js';
+import { isCoomerMediaUrl } from '../utils/upstream.js';
 import express from 'express';
 import { queryMediaCatalog } from '../services/coomerClient.js';
 
@@ -36,43 +38,13 @@ router.get('/search', async (req, res, next) => {
 router.get('/stream', async (req, res, next) => {
   try {
     const target = String(req.query.url || '');
-    if (!target || !/^https?:\/\/[a-z0-9.-]*coomer\.(?:su|st|party)\//i.test(target)) {
+    if (!isCoomerMediaUrl(target)) {
       return res.status(400).json({ error: 'Invalid coomer media URL' });
     }
 
-    const range = req.headers.range;
-    const upstream = await fetch(target, {
-      headers: {
-        'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Safari/537.36',
-        Referer: 'https://coomer.st/',
-        ...(range ? { Range: range } : {})
-      }
+    await proxyStream(req, res, target, {
+      'User-Agent': 'Mozilla/5.0 Nightfeed/1.0', Referer: 'https://coomer.st/'
     });
-
-    if (!upstream.ok && upstream.status !== 206) {
-      return res.status(upstream.status).end();
-    }
-
-    for (const header of ['content-type', 'content-length', 'content-range', 'accept-ranges', 'last-modified', 'etag']) {
-      const value = upstream.headers.get(header);
-      if (value) res.setHeader(header, value);
-    }
-    if (!upstream.headers.get('accept-ranges')) res.setHeader('Accept-Ranges', 'bytes');
-    res.setHeader('Cache-Control', 'public, max-age=600');
-    res.status(upstream.status);
-
-    if (upstream.body) {
-      const reader = upstream.body.getReader();
-      res.on('close', () => reader.cancel().catch(() => {}));
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        if (!res.write(value)) await new Promise((resolve) => res.once('drain', resolve));
-      }
-      res.end();
-    } else {
-      res.end();
-    }
   } catch (error) {
     next(error);
   }

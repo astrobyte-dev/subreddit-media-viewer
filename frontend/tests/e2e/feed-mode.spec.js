@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { stubBackend } from './_helpers';
 
-const ENTER_FEED = '[aria-label="Enter feed mode"]';
+const ENTER_FEED = '[aria-label="Enter feed mode"]:visible';
 const FEED_REGION = '[role="region"][aria-label="Feed mode"]';
 const GRID_ITEM = '.beeg-card:not(.skeleton-card)';
 
@@ -74,7 +74,7 @@ test.describe('feed mode', () => {
   });
 
   test('exiting feed mode restores grid scroll position', async ({ page }) => {
-    await page.goto('/?r=pics');
+    await page.goto('/?r=pics&media=all');
     await waitForGrid(page);
 
     await page.evaluate(() => window.scrollTo(0, 600));

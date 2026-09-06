@@ -69,7 +69,7 @@ function BeegCard({ post, onOpen, isFavorited, onToggleFavorite, onHideAuthor, o
   const preview = getCardPreview(post);
   const duration = post.type === 'video' ? formatDuration(post.videoDurationSec) : null;
   const galleryCount = post.type === 'gallery' ? (post.galleryItems?.length || 0) : 0;
-  const canHoverPreview = post.type === 'video' && Boolean(post.previewUrl || post.videoUrl || post.mediaUrl);
+  const canHoverPreview = window.matchMedia('(hover: hover) and (pointer: fine)').matches && post.type === 'video' && Boolean(post.previewUrl || post.videoUrl || post.mediaUrl);
   const hoverVideoUrl = post.previewUrl || post.videoUrl || post.mediaUrl;
   const author = post.author || 'unknown';
   const colorIndex = hashCode(author) % AVATAR_COLORS.length;
@@ -77,6 +77,7 @@ function BeegCard({ post, onOpen, isFavorited, onToggleFavorite, onHideAuthor, o
   const initial = author[0]?.toUpperCase() || '?';
 
   function handleKey(event) {
+    if (event.target !== event.currentTarget) return;
     if (event.key === 'Enter' || event.key === ' ') {
       event.preventDefault();
       onOpen(post);

@@ -1,0 +1,193 @@
+/* Card menu (3-dot) */
+.beeg-card-more {
+  position: absolute;
+  top: 8px;
+  right: 44px;
+  z-index: 3;
+  opacity: 0;
+  transform: scale(0.92);
+  transition: opacity var(--dur-fast), transform var(--dur-fast);
+}
+.beeg-card:hover .beeg-card-more,
+.beeg-card:focus-within .beeg-card-more {
+  opacity: 1;
+  transform: scale(1);
+}
+@media (hover: none) {
+  .beeg-card-more { opacity: 1; transform: scale(1); }
+}
+
+.card-menu { position: relative; }
+
+.card-menu-trigger {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(8px);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  transition: background var(--dur-fast);
+}
+.card-menu-trigger:hover { background: rgba(0, 0, 0, 0.78); }
+
+.card-menu-popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  right: 0;
+  min-width: 200px;
+  background: var(--surface-elevated);
+  border: 1px solid var(--stroke-2);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-3);
+  padding: 4px;
+  z-index: 10;
+  animation: pop-in 140ms var(--ease-out);
+}
+
+.card-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  color: var(--text-1);
+  font-size: 0.84rem;
+  text-align: left;
+  transition: background var(--dur-fast);
+}
+.card-menu-item:hover { background: var(--surface-2); }
+.card-menu-item.danger { color: var(--danger); }
+.card-menu-item.danger:hover { background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.card-menu-item-icon {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  flex: 0 0 auto;
+  color: var(--text-3);
+}
+.card-menu-item.danger .card-menu-item-icon { color: var(--danger); }
+
+/* Related subreddits row */
+.related-subs {
+  margin-top: 6px;
+  padding: 8px 0 4px;
+  border-top: 1px solid var(--stroke-1);
+}
+
+.related-subs-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  padding: 4px 0 6px;
+}
+
+.related-subs-title {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: var(--text-3);
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.related-subs-loading {
+  font-size: 0.7rem;
+  color: var(--text-3);
+  font-style: italic;
+}
+
+.related-subs-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 2px 0 6px;
+}
+
+.related-subs-toggle {
+  padding: 7px 14px;
+  border-radius: var(--r-pill);
+  border: 1px dashed var(--stroke-2);
+  background: transparent;
+  color: var(--text-3);
+  font-size: 0.78rem;
+  font-weight: 500;
+  transition: border-color var(--dur-fast), color var(--dur-fast);
+}
+.related-subs-toggle:hover {
+  border-style: solid;
+  color: var(--text-1);
+}
+
+.related-sub-card {
+  position: relative;
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  background: var(--surface-2);
+  border: 1px solid var(--stroke-1);
+  border-radius: var(--r-pill);
+  padding: 0;
+  transition: background var(--dur-fast), border-color var(--dur-fast);
+}
+.related-sub-card:hover {
+  background: var(--surface-3);
+  border-color: var(--stroke-2);
+}
+
+.related-sub-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 6px 7px 14px;
+  color: var(--text-1);
+  font-size: 0.82rem;
+  font-weight: 500;
+  border: 0;
+  background: transparent;
+  border-radius: var(--r-pill) 0 0 var(--r-pill);
+  white-space: nowrap;
+}
+
+.related-sub-name {
+  font-weight: 600;
+}
+
+.related-sub-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-3);
+  font-size: 0.72rem;
+}
+
+.related-sub-subs {
+  padding: 1px 6px;
+  border-radius: var(--r-xs);
+  background: var(--surface-3);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+}
+
+.related-sub-title {
+  max-width: 140px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.related-sub-save {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  margin-right: 4px;
+  border-radius: 50%;
+  color: var(--text-3);
+  background: transparent;
+  transition: background var(--dur-fast), color var(--dur-fast);
+}
+.related-sub-save:hover { background: var(--surface-4); color: var(--text-1); }
+.related-sub-save.active { color: #f59e0b; }
+.related-sub-save.active svg { fill: currentColor; }

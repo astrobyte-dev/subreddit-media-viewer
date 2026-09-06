@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import TagChipInput from './TagChipInput';
-import { useFocusTrap } from '../hooks/useFocusTrap';
+import { useDialog } from '../hooks/useDialog';
 
 const DURATION_PRESETS = [
   { label: 'Any', min: null, max: null },
@@ -47,26 +47,14 @@ export function countActiveFilters(adv) {
   return n;
 }
 
-export default function AdvancedSearch({ open, onClose, source, value, onApply, onReset }) {
+export default function AdvancedSearch({ open, onClose, source, value, onApply }) {
   const [draft, setDraft] = useState(value || DEFAULT_ADVANCED);
   const modalRef = useRef(null);
-  useFocusTrap(modalRef, open);
+  useDialog(modalRef, open, onClose);
 
   useEffect(() => {
     if (open) setDraft(value || DEFAULT_ADVANCED);
   }, [open, value]);
-
-  useEffect(() => {
-    if (!open) return undefined;
-    function onKey(e) { if (e.key === 'Escape') onClose?.(); }
-    window.addEventListener('keydown', onKey);
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    return () => {
-      window.removeEventListener('keydown', onKey);
-      document.body.style.overflow = previousOverflow;
-    };
-  }, [open, onClose]);
 
   if (!open) return null;
 
@@ -85,9 +73,9 @@ export default function AdvancedSearch({ open, onClose, source, value, onApply, 
 
   function handleReset() {
     setDraft(DEFAULT_ADVANCED);
-    onReset?.();
   }
 
+  const invalidDuration = draft.durationMin != null && draft.durationMax != null && draft.durationMax < draft.durationMin;
   const isEporner = source === 'eporner';
 
   return (
@@ -104,7 +92,7 @@ export default function AdvancedSearch({ open, onClose, source, value, onApply, 
         <header className="adv-head">
           <div>
             <h2 id="adv-title">Advanced search</h2>
-            <p className="adv-sub">Searching {isEporner ? 'Eporner' : 'Reddit'}</p>
+            <p className="adv-sub">Searching {{ eporner: 'Eporner', reddit: 'Reddit', coomer: 'Coomer', youtube: 'YouTube' }[source]}</p>
           </div>
           <button type="button" className="adv-close" onClick={onClose} aria-label="Close">
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden="true">
@@ -142,7 +130,7 @@ export default function AdvancedSearch({ open, onClose, source, value, onApply, 
           {isEporner && (
             <div className="adv-section">
               <label className="adv-label">Performers / stars
-                <span className="adv-hint">Names get folded into the query</span>
+                <span className="adv-hint">Search for these performers</span>
               </label>
               <TagChipInput
                 value={draft.performers}
@@ -170,7 +158,7 @@ export default function AdvancedSearch({ open, onClose, source, value, onApply, 
                 <input
                   type="number"
                   className="adv-input adv-range-input"
-                  placeholder="min sec"
+                  aria-label="Minimum duration in seconds" placeholder="min sec"
                   min="0"
                   value={draft.durationMin ?? ''}
                   onChange={(e) => update({ durationMin: e.target.value === '' ? null : Math.max(0, Number(e.target.value)) })}
@@ -179,7 +167,7 @@ export default function AdvancedSearch({ open, onClose, source, value, onApply, 
                 <input
                   type="number"
                   className="adv-input adv-range-input"
-                  placeholder="max sec"
+                  aria-label="Maximum duration in seconds" placeholder="max sec"
                   min="0"
                   value={draft.durationMax ?? ''}
                   onChange={(e) => update({ durationMax: e.target.value === '' ? null : Math.max(0, Number(e.target.value)) })}
@@ -287,10 +275,11 @@ export default function AdvancedSearch({ open, onClose, source, value, onApply, 
         </div>
 
         <footer className="adv-foot">
+          {invalidDuration && <p role="alert">Maximum duration must be at least the minimum.</p>}
           <button type="button" className="adv-text-btn" onClick={handleReset}>Reset all</button>
           <div className="adv-foot-actions">
             <button type="button" className="adv-btn" onClick={onClose}>Cancel</button>
-            <button type="button" className="adv-btn primary" onClick={handleApply}>
+            <button type="button" className="adv-btn primary" disabled={invalidDuration} onClick={handleApply}>
               Apply{countActiveFilters(draft) > 0 ? ` (${countActiveFilters(draft)})` : ''}
             </button>
           </div>

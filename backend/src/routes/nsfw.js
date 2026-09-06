@@ -7,7 +7,7 @@ const router = express.Router();
 router.get('/new', async (req, res, next) => {
   try {
     const limit = sanitizeLimit(req.query.limit || 30);
-    const rawListing = await fetchNewSubreddits(limit);
+    const rawListing = await fetchNewSubreddits(limit, { signal: req.redditSignal });
 
     const items = (rawListing?.data?.children || [])
       .map((child) => child?.data)
@@ -27,9 +27,6 @@ router.get('/new', async (req, res, next) => {
       items
     });
   } catch (error) {
-    if (error.status === 429) {
-      return res.status(429).json({ error: 'Rate limited by Reddit. Please retry shortly.' });
-    }
     next(error);
   }
 });

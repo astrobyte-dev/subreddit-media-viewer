@@ -1,25 +1,9 @@
-import { loadHls } from '../utils/videoLoaders';
+import { createPlayerControls } from '../utils/playerControls';
+import { attachPlaybackSource } from '../utils/playbackSource';
 import { forwardRef, useEffect, useImperativeHandle, useMemo, useRef, useState } from 'react';
 
-const isDev = import.meta.env.DEV;
 const DIRECT_LOAD_TIMEOUT_MS = 5000;
 const EMPTY_COMPANION_AUDIO_URLS = [];
-
-function logSourceInputs({ mp4Url, hlsUrl, dashUrl, hasAudio, sourceKind }) {
-  if (!isDev) return;
-  console.log('[VideoPlayer] source inputs', { mp4Url, hlsUrl, dashUrl, hasAudio, sourceKind });
-}
-
-function logEvent(video, eventName) {
-  if (!isDev || !video) return;
-  console.log('[VideoPlayer event]', {
-    eventName,
-    muted: video.muted,
-    volume: video.volume,
-    currentSrc: video.currentSrc,
-    readyState: video.readyState
-  });
-}
 
 const VideoPlayer = forwardRef(function VideoPlayer(
   {
@@ -49,54 +33,17 @@ const VideoPlayer = forwardRef(function VideoPlayer(
   const dashPlayerRef = useRef(null);
   const timeoutRef = useRef(null);
   const [reloadNonce, setReloadNonce] = useState(0);
-  const [videoMetrics, setVideoMetrics] = useState({ ready: false, isPortrait: true });
+  const [failure, setFailure] = useState(false);
+  const playbackRef = useRef({ preferredMuted, allowUnmutedAutoplay, autoPlay, onMutedChange, onDiagnostics });
+  useEffect(() => { playbackRef.current = { preferredMuted, allowUnmutedAutoplay, autoPlay, onMutedChange, onDiagnostics }; });
   const directUrlOnly = Boolean(mp4Url && !hlsUrl && !dashUrl);
   const sanitizedCompanionAudioUrls = useMemo(
     () => (Array.isArray(companionAudioUrls) ? companionAudioUrls.filter(Boolean) : []),
     [companionAudioUrls]
   );
-  const shouldUseCompanionAudio = !prebufferOnly && hasAudio !== true && sanitizedCompanionAudioUrls.length > 0;
+  const shouldUseCompanionAudio = !prebufferOnly && (sourceKind === 'reddit' || hasAudio !== true) && sanitizedCompanionAudioUrls.length > 0;
 
-  useImperativeHandle(ref, () => ({
-    play() {
-      return videoRef.current?.play?.();
-    },
-    pause() {
-      videoRef.current?.pause?.();
-    },
-    togglePlay() {
-      const video = videoRef.current;
-      if (!video) return;
-      if (video.paused) {
-        const playPromise = video.play?.();
-        playPromise?.catch?.(() => {});
-      } else {
-        video.pause?.();
-      }
-    },
-    toggleMute() {
-      const video = videoRef.current;
-      if (!video) return;
-      video.muted = !video.muted;
-      onMutedChange?.(video.muted);
-    },
-    toggleFullscreen() {
-      const fullscreenElement = document.fullscreenElement;
-      if (fullscreenElement) {
-        document.exitFullscreen?.();
-        return;
-      }
-
-      const target = wrapperRef.current || videoRef.current;
-      target?.requestFullscreen?.();
-    },
-    retry() {
-      setReloadNonce((value) => value + 1);
-    },
-    getVideoElement() {
-      return videoRef.current;
-    }
-  }), []);
+  useImperativeHandle(ref, () => createPlayerControls({ videoRef, wrapperRef, playbackRef, setReloadNonce }), []);
 
   useEffect(() => {
     const video = videoRef.current;
@@ -104,13 +51,22 @@ const VideoPlayer = forwardRef(function VideoPlayer(
     if (!video) return undefined;
 
     let cancelled = false;
+    let playbackMode = '';
     let loadAttemptActive = false;
     let companionAudioIndex = 0;
     let companionAudioReady = false;
     let syncIntervalId = null;
 
     function updateDiagnostics(partial) {
-      onDiagnostics?.((prev) => ({
+      if (cancelled) return;
+      if (partial.playbackMode && playbackMode !== partial.playbackMode) {
+        playbackMode = partial.playbackMode;
+        if (playbackMode === 'mp4') loadCompanionAudioCandidate(0);
+        else pauseCompanionAudio();
+      }
+      if (partial.errored || partial.timedOut) setFailure(true);
+      if (partial.loadingState === 'loading' || partial.loadingState === 'ready' || partial.loadingState === 'playing') setFailure(false);
+      playbackRef.current.onDiagnostics?.((prev) => ({
         ...(prev || {}),
         sourceKind,
         previewSource: sourceKind === 'preview',
@@ -163,7 +119,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
     }
 
     function tryPlayCompanionAudio(forceSeek = false) {
-      if (!shouldUseCompanionAudio || !companionAudio || video.paused || video.muted || !companionAudioReady) return;
+      if (playbackMode !== 'mp4' || !shouldUseCompanionAudio || !companionAudio || video.paused || video.muted || !companionAudioReady) return;
       syncCompanionAudio(forceSeek);
       const playPromise = companionAudio.play();
       if (playPromise?.catch) {
@@ -237,41 +193,28 @@ const VideoPlayer = forwardRef(function VideoPlayer(
     }
 
     const events = {
-      loadedmetadata: () => {
-        setVideoMetrics({
-          ready: true,
-          isPortrait: (video.videoHeight || 0) >= (video.videoWidth || 0)
-        });
-        logEvent(video, 'loadedmetadata');
-      },
       loadeddata: () => {
-        logEvent(video, 'loadeddata');
         markReady();
         tryPlayCompanionAudio();
       },
       canplay: () => {
-        logEvent(video, 'canplay');
         markReady();
         tryPlayCompanionAudio();
       },
       canplaythrough: () => {
-        logEvent(video, 'canplaythrough');
         markReady();
         tryPlayCompanionAudio();
       },
       play: () => {
         loadAttemptActive = true;
-        logEvent(video, 'play');
         updateDiagnostics({ loadingState: directUrlOnly ? 'loading' : 'ready' });
         startTimeoutGuard();
         tryPlayCompanionAudio(true);
       },
       pause: () => {
-        logEvent(video, 'pause');
         pauseCompanionAudio();
       },
       waiting: () => {
-        logEvent(video, 'waiting');
         if (directUrlOnly) {
           updateDiagnostics({ loadingState: 'waiting' });
           startTimeoutGuard();
@@ -279,7 +222,6 @@ const VideoPlayer = forwardRef(function VideoPlayer(
         pauseCompanionAudio();
       },
       stalled: () => {
-        logEvent(video, 'stalled');
         if (directUrlOnly) {
           updateDiagnostics({ loadingState: 'stalled', stalledOrTimedOut: true });
           startTimeoutGuard();
@@ -287,27 +229,22 @@ const VideoPlayer = forwardRef(function VideoPlayer(
         pauseCompanionAudio();
       },
       suspend: () => {
-        logEvent(video, 'suspend');
         if (directUrlOnly && loadAttemptActive) {
           updateDiagnostics({ loadingState: 'suspend' });
         }
       },
       seeking: () => {
-        logEvent(video, 'seeking');
         syncCompanionAudio(true);
       },
       seeked: () => {
-        logEvent(video, 'seeked');
         syncCompanionAudio(true);
         tryPlayCompanionAudio();
       },
       ratechange: () => {
-        logEvent(video, 'ratechange');
         syncCompanionAudio(true);
       },
       volumechange: () => {
-        logEvent(video, 'volumechange');
-        onMutedChange?.(video.muted);
+        playbackRef.current.onMutedChange?.(video.muted);
         syncCompanionAudio();
         if (video.muted) {
           pauseCompanionAudio();
@@ -316,7 +253,6 @@ const VideoPlayer = forwardRef(function VideoPlayer(
         tryPlayCompanionAudio();
       },
       error: () => {
-        logEvent(video, 'error');
         clearTimeoutGuard();
         pauseCompanionAudio();
         updateDiagnostics({ loadingState: 'error', stalledOrTimedOut: true, errored: true, currentSrc: video.currentSrc });
@@ -356,173 +292,36 @@ const VideoPlayer = forwardRef(function VideoPlayer(
     }
 
     function tryAutoplay() {
-      if (prebufferOnly || !autoPlay) return;
-      // Always attempt unmuted first; the catch handler will mute and retry
-      // if the browser blocks unmuted autoplay (no prior user interaction).
-      video.muted = preferredMuted === true;
-
-      function attemptPlay() {
-        const playPromise = video.play();
-        if (playPromise?.catch) {
-          playPromise.catch(() => {
-            if (!video.muted) {
-              video.muted = true;
-              onMutedChange?.(true);
-              video.play().catch(() => {});
-            }
-          });
-        }
-      }
-
-      if (video.readyState >= 2) {
-        attemptPlay();
-      } else {
-        const onReady = () => {
-          video.removeEventListener('canplay', onReady);
-          video.removeEventListener('loadeddata', onReady);
-          attemptPlay();
-        };
-        video.addEventListener('canplay', onReady, { once: true });
-        video.addEventListener('loadeddata', onReady, { once: true });
-        // Best-effort fallback: try anyway in case events already fired
-        attemptPlay();
-      }
-    }
-
-    async function attachMp4Fallback() {
-      if (!mp4Url) return;
-      if (isDev) console.log('[VideoPlayer] MP4 fallback');
-      video.src = mp4Url;
-      video.load();
-
-      updateDiagnostics({
-        playbackMode: 'mp4',
-        audioTracksDetected: 0,
-        currentSrc: mp4Url,
-        loadingState: 'loading',
-        autoplayAttempted: true,
-        awaitingUserAction: false
+      if (cancelled || prebufferOnly || !playbackRef.current.autoPlay) return;
+      const prefs = playbackRef.current;
+      video.muted = prefs.preferredMuted ?? !prefs.allowUnmutedAutoplay;
+      video.play()?.catch(() => {
+        if (cancelled || !playbackRef.current.autoPlay || video.muted) return;
+        video.muted = true;
+        playbackRef.current.onMutedChange?.(true);
+        video.play()?.catch(() => {});
       });
-      loadAttemptActive = true;
-      startTimeoutGuard();
-      tryAutoplay();
-    }
-
-    async function attachDash() {
-      if (!dashUrl) {
-        await attachMp4Fallback();
-        return;
-      }
-
-      try {
-        const dashjs = await import('dashjs');
-        if (cancelled) return;
-        if (isDev) console.log('[VideoPlayer] using DASH');
-        const playerFactory = dashjs.MediaPlayer || dashjs.default?.MediaPlayer;
-        const player = playerFactory?.().create();
-        if (player) {
-          dashPlayerRef.current = player;
-          updateDiagnostics({ playbackMode: 'dash', autoplayAttempted: true, loadingState: 'loading' });
-          player.initialize(video, dashUrl, autoPlay && !prebufferOnly);
-          player.setMute(false);
-          player.on?.(dashjs.MediaPlayer.events.STREAM_INITIALIZED, () => {
-            const audioTracks = player.getTracksFor?.('audio') || [];
-            if (isDev) {
-              console.log('[VideoPlayer] using DASH');
-              console.log('[VideoPlayer] DASH stream initialized', {
-                audioTracks: audioTracks.length,
-                currentSrc: video.currentSrc
-              });
-            }
-            updateDiagnostics({ playbackMode: 'dash', audioTracksDetected: audioTracks.length, currentSrc: video.currentSrc || dashUrl });
-          });
-          return;
-        }
-      } catch (error) {
-        if (isDev) {
-          console.warn('[VideoPlayer] DASH unavailable, falling back to MP4', error);
-        }
-      }
-
-      await attachMp4Fallback();
     }
 
     async function attachSource() {
       cleanupPlayers();
-      setVideoMetrics((prev) => ({ ...prev, ready: false }));
-      logSourceInputs({ mp4Url, hlsUrl, dashUrl, hasAudio, sourceKind });
 
       video.loop = loop && !prebufferOnly;
       video.preload = directUrlOnly || prebufferOnly ? 'metadata' : 'auto';
-      const shouldStartMuted = preferredMuted === true;
+      const shouldStartMuted = playbackRef.current.preferredMuted ?? !playbackRef.current.allowUnmutedAutoplay;
       video.defaultMuted = shouldStartMuted;
       video.muted = shouldStartMuted;
       video.playsInline = true;
-      video.autoplay = autoPlay && !prebufferOnly;
+      video.autoplay = playbackRef.current.autoPlay && !prebufferOnly;
       video.controls = !prebufferOnly && controls;
       video.poster = posterUrl || '';
 
-      if (shouldUseCompanionAudio && companionAudio) {
-        companionAudio.preload = 'auto';
-        companionAudio.muted = video.muted;
-        companionAudio.volume = video.volume;
-        companionAudio.loop = loop && !prebufferOnly;
-        loadCompanionAudioCandidate(0);
-      }
-
-      if (hlsUrl) {
-        if (video.canPlayType('application/vnd.apple.mpegurl')) {
-          if (isDev) console.log('[VideoPlayer] using HLS');
-          updateDiagnostics({ playbackMode: 'hls-native', audioTracksDetected: video.audioTracks?.length || 0, currentSrc: hlsUrl, autoplayAttempted: true, loadingState: 'loading' });
-          video.src = hlsUrl;
-          video.load();
-          loadAttemptActive = true;
-          tryAutoplay();
-          return;
-        }
-
-        const Hls = await loadHls();
-        if (cancelled) return;
-        if (Hls && Hls.isSupported()) {
-          if (isDev) console.log('[VideoPlayer] using HLS');
-          updateDiagnostics({ playbackMode: 'hls', audioTracksDetected: 0, autoplayAttempted: true, loadingState: 'loading' });
-          const hls = new Hls();
-          hlsRef.current = hls;
-          hls.loadSource(hlsUrl);
-          hls.attachMedia(video);
-          hls.on(Hls.Events.MANIFEST_PARSED, () => {
-            const audioTracks = hls.audioTracks || [];
-            const levels = hls.levels || [];
-            if (isDev) {
-              console.log('[VideoPlayer] HLS manifest parsed', {
-                audioTracks: audioTracks.length,
-                levels: levels.length,
-                currentSrc: video.currentSrc || hlsUrl
-              });
-            }
-            updateDiagnostics({ playbackMode: 'hls', audioTracksDetected: audioTracks.length, currentSrc: video.currentSrc || hlsUrl });
-            if (!cancelled) {
-              loadAttemptActive = true;
-              tryAutoplay();
-            }
-          });
-          hls.on(Hls.Events.ERROR, async (_event, data) => {
-            if (!data?.fatal || cancelled) return;
-            if (isDev) {
-              console.warn('[VideoPlayer] HLS failed, falling back', data);
-            }
-            hls.destroy();
-            hlsRef.current = null;
-            await attachDash();
-          });
-          return;
-        }
-      }
-
-      await attachDash();
+      await attachPlaybackSource({ video, mp4Url, hlsUrl, dashUrl, hlsRef, dashPlayerRef,
+        isCancelled: () => cancelled, updateDiagnostics, tryAutoplay,
+        onLoadAttempt: () => { loadAttemptActive = true; startTimeoutGuard(); } });
     }
 
-    attachSource();
+    attachSource().catch(() => { if (!cancelled) setFailure(true); });
 
     return () => {
       cancelled = true;
@@ -538,44 +337,36 @@ const VideoPlayer = forwardRef(function VideoPlayer(
       }
       cleanupPlayers();
     };
-  }, [mp4Url, hlsUrl, dashUrl, sanitizedCompanionAudioUrls, hasAudio, sourceKind, posterUrl, autoPlay, loop, prebufferOnly, controls, allowUnmutedAutoplay, preferredMuted, onMutedChange, onDiagnostics, reloadNonce, shouldUseCompanionAudio, directUrlOnly]);
+  }, [mp4Url, hlsUrl, dashUrl, sanitizedCompanionAudioUrls, hasAudio, sourceKind, posterUrl, loop, prebufferOnly, controls, reloadNonce, shouldUseCompanionAudio, directUrlOnly]);
+
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!video || prebufferOnly) return;
+    if (preferredMuted != null) video.muted = preferredMuted;
+    if (autoPlay) video.play()?.catch(() => {
+      if (videoRef.current !== video || !playbackRef.current.autoPlay) return;
+      video.muted = true;
+      playbackRef.current.onMutedChange?.(true);
+      video.play()?.catch(() => {});
+    });
+    else video.pause();
+  }, [autoPlay, preferredMuted, prebufferOnly]);
 
   if (prebufferOnly) {
     return <video ref={videoRef} playsInline preload="metadata" className={className} style={{ display: 'none' }} />;
   }
 
-  const wrapperStyle = {
-    width: '100%',
-    minHeight: 0,
-    height: '100%',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    background: 'transparent'
-  };
-
-  const videoStyle = {
-    display: 'block',
-    width: '100%',
-    height: '100%',
-    maxWidth: '100%',
-    maxHeight: '100%',
-    objectFit: 'contain',
-    background: 'transparent'
-  };
-
   return (
-    <div ref={wrapperRef} className="video-player-shell" style={wrapperStyle}>
+    <div ref={wrapperRef} className="video-player-shell">
       <video
         ref={videoRef}
         controls={controls}
         playsInline
         preload="metadata"
         className={className}
-        style={videoStyle}
         poster={posterUrl || undefined}
         onClick={(event) => {
-          if (event.target !== event.currentTarget) return;
+          if (controls || event.target !== event.currentTarget) return;
           event.preventDefault();
           event.stopPropagation();
           const target = videoRef.current;
@@ -588,6 +379,7 @@ const VideoPlayer = forwardRef(function VideoPlayer(
           }
         }}
       />
+      {failure && <div className="video-recovery" role="alert"><span>This video could not load.</span><button type="button" onClick={() => { setFailure(false); setReloadNonce((value) => value + 1); }}>Retry video</button></div>}
       {shouldUseCompanionAudio ? <audio ref={companionAudioRef} preload="auto" style={{ display: 'none' }} /> : null}
     </div>
   );

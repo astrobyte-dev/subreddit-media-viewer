@@ -56,8 +56,8 @@ function buildRedditQuery({ keyword, includeTerms, excludeTerms, searchScope }) 
 router.get('/:name', async (req, res, next) => {
   try {
     const subreddit = (req.params.name || '').trim();
-    if (!subreddit) {
-      return res.status(400).json({ error: 'Subreddit name is required' });
+    if (!/^[a-z0-9_]+(?:\+[a-z0-9_]+)*$/i.test(subreddit) || subreddit.length > 1500) {
+      return res.status(400).json({ error: 'Enter a subreddit name, such as pics, or names joined with +' });
     }
 
     const sort = sanitizeSort(req.query.sort);
@@ -75,6 +75,8 @@ router.get('/:name', async (req, res, next) => {
 
     const rawListing = await fetchSubredditListing({
       subreddit,
+      includeNsfw,
+      signal: req.redditSignal,
       sort,
       after,
       limit,
@@ -109,12 +111,6 @@ router.get('/:name', async (req, res, next) => {
       items
     });
   } catch (error) {
-    if (error.status === 404) {
-      return res.status(404).json({ error: 'Subreddit not found' });
-    }
-    if (error.status === 429) {
-      return res.status(429).json({ error: 'Rate limited by Reddit. Please retry shortly.' });
-    }
     next(error);
   }
 });

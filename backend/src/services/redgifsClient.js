@@ -1,3 +1,4 @@
+import { fetchUpstream } from '../utils/upstream.js';
 const REDGIFS_TOKEN_URL = 'https://api.redgifs.com/v2/auth/temporary';
 const REDGIFS_GIF_URL = 'https://api.redgifs.com/v2/gifs';
 const TOKEN_REFRESH_SKEW_MS = 60 * 1000;
@@ -39,7 +40,7 @@ async function getTemporaryToken() {
     return tokenCache.token;
   }
 
-  const response = await fetch(REDGIFS_TOKEN_URL, {
+  const response = await fetchUpstream(REDGIFS_TOKEN_URL, {
     headers: {
       Accept: 'application/json',
       'User-Agent': process.env.REDDIT_USER_AGENT || 'SubredditMediaViewer/1.0'
@@ -47,10 +48,8 @@ async function getTemporaryToken() {
   });
 
   if (!response.ok) {
-    const detail = await response.text();
     const error = new Error(`RedGIFs token request failed (${response.status})`);
     error.status = response.status;
-    error.detail = detail;
     throw error;
   }
 
@@ -96,7 +95,7 @@ export async function fetchRedgifsGif(id) {
   if (cached) return cached;
 
   const token = await getTemporaryToken();
-  const response = await fetch(`${REDGIFS_GIF_URL}/${encodeURIComponent(normalizedId)}?views=yes`, {
+  const response = await fetchUpstream(`${REDGIFS_GIF_URL}/${encodeURIComponent(normalizedId)}?views=yes`, {
     headers: {
       Accept: 'application/json',
       Authorization: `Bearer ${token}`,
@@ -105,10 +104,8 @@ export async function fetchRedgifsGif(id) {
   });
 
   if (!response.ok) {
-    const detail = await response.text();
     const error = new Error(`RedGIFs gif request failed (${response.status})`);
     error.status = response.status;
-    error.detail = detail;
     throw error;
   }
 

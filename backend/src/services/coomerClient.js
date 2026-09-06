@@ -1,3 +1,4 @@
+import { fetchUpstream } from '../utils/upstream.js';
 const COOMER_BASE_URL = 'https://coomer.st';
 const DEFAULT_QUERY = 'feet';
 const SEARCH_PAGE_SIZE = 50;
@@ -235,7 +236,7 @@ async function fetchCoomerJson(path, searchParams = {}) {
   const pending = inFlightRequests.get(cacheKey);
   if (pending) return pending;
 
-  const request = fetch(url, {
+  const request = fetchUpstream(url, {
     headers: {
       Accept: 'text/css',
       'User-Agent': 'Mozilla/5.0 Nightfeed/1.0'
@@ -243,23 +244,20 @@ async function fetchCoomerJson(path, searchParams = {}) {
   })
     .then(async (response) => {
       if (!response.ok) {
-        const detail = await response.text().catch(() => '');
         if (response.status === 429) {
           if (cached?.value) {
             return cached.value;
           }
 
-          if (path.includes('/api/v1/posts')) {
-            return { count: 0, true_count: 0, posts: [] };
-          }
         }
 
-        const error = new Error(detail || `Coomer request failed (${response.status})`);
+        const error = new Error(`Coomer request failed (${response.status})`);
         error.status = response.status;
         throw error;
       }
 
       const payload = await response.json();
+      if (responseCache.size >= 200) responseCache.delete(responseCache.keys().next().value);
       responseCache.set(cacheKey, {
         value: payload,
         expiresAt: Date.now() + CACHE_TTL_MS
